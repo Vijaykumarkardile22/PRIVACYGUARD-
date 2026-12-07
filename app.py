@@ -181,6 +181,24 @@ st.markdown(
     [data-testid="stDataFrame"] { border:1px solid var(--line); border-radius:12px; overflow:hidden; }
     hr { border-color:rgba(148,182,210,.13) !important; }
     </style>
+    [data-testid="stAlert"],
+[data-testid="stAlert"] [data-baseweb="notification"] {
+    background-color: #14283d !important;
+    border-radius: 10px !important;
+}
+
+[data-testid="stAlert"] * {
+    color: #f1f5f9 !important;
+}
+
+[data-testid="stCaptionContainer"] * {
+    color: #b8cde0 !important;
+}
+
+.stButton > button p,
+.stFormSubmitButton > button p {
+    color: #06202a !important;
+}
     """,
     unsafe_allow_html=True,
 )

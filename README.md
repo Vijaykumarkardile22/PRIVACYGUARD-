@@ -141,3 +141,22 @@ GitHub: [Vijaykumarkardile22](https://github.com/Vijaykumarkardile22)
 ---
 
 ⭐ Star this repository if you find this project useful.
+
+## 📸 Application Screenshots
+
+### 1. Privacy Guard Dashboard
+
+![Dashboard](screenshots/1.jpeg)
+
+### 2. Risk Analytics and Visualization
+
+![Risk Analytics](screenshots/WhatsApp%20Image%202026-12-04%20at%2012.08.18%20AM.jpeg)
+
+### 3. Privacy Assessment
+
+![Privacy Assessment](screenshots/WhatsApp%20Image%202026-12-04%20at%2012.08.35%20AM.jpeg)
+
+### 4. Project Architecture
+
+![Project Architecture](screenshots/WhatsApp%20Image%202026-12-04%20at%2012.09.27%20AM.jpeg)
+

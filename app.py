@@ -5,9 +5,44 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from backend.database import init_db, save_scan, get_recent_scans
+def init_db():
+    if "demo_scans" not in st.session_state:
+        st.session_state["demo_scans"] = []
+        st.session_state["demo_scan_counter"] = 0
+
+
+def save_scan(identifier, result):
+    breach = result.get("breach_check", {})
+    st.session_state["demo_scan_counter"] += 1
+    scan_id = st.session_state["demo_scan_counter"]
+    scans = st.session_state["demo_scans"]
+    scans.append({
+        "id": scan_id,
+        "identifier": "Demo User",
+        "risk_score": result.get("score", 0),
+        "risk_level": result.get("level", "LOW"),
+        "findings": json.dumps(result.get("findings", [])),
+        "recommendations": json.dumps(result.get("recommendations", [])),
+        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "breach_status": breach.get("status", "not_checked"),
+        "breach_count": len(breach.get("breaches", [])),
+        "breach_names": json.dumps(breach.get("breaches", [])),
+    })
+    del scans[:-20]
+    return scan_id
+
+
+def get_recent_scans():
+    return st.session_state["demo_scans"][::-1]
+
 from backend.risk_engine import assess_risk, mask_identifier
-from backend.breach_checker import check_email_breaches
+def check_email_breaches(email):
+    # No external requests; all records are fictional.
+    return {
+        "status": "found",
+        "breaches": ["Sample Breach A", "Sample Breach B"],
+        "message": "Simulated breach results for demonstration only.",
+    }
 
 
 # ------------------------------------------------------------
@@ -21,6 +56,7 @@ st.set_page_config(
 )
 
 init_db()
+st.info("PUBLIC DEMO — fictional breach results only. No live email lookup. Assessments are temporary and limited to your current browser session.")
 
 # ------------------------------------------------------------
 # CUSTOM DESIGN SYSTEM
@@ -219,7 +255,7 @@ st.sidebar.markdown(
         <div class="panel-copy" style="margin-top:6px;">This version evaluates user-selected exposure indicators. It does not automatically crawl the web.</div>
     </div>
     <div style="color:#647f95;font-size:10px;line-height:1.6;margin:16px 3px 0;">
-        Built with Python · Streamlit · SQLite
+        Built with Python · Streamlit · Session State
     </div>
     """,
     unsafe_allow_html=True,
@@ -256,7 +292,7 @@ if page == "Overview":
     page_header(
         "COMMAND CENTRE",
         "Privacy overview",
-        "A quick view of assessments saved in this application.",
+        "A quick view of fictional assessments in your current session.",
     )
 
     total_scans = len(scans)
@@ -265,7 +301,7 @@ if page == "Overview":
     average_score = round(sum(int(item.get("risk_score", 0)) for item in scans) / total_scans, 1) if total_scans else 0
 
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("TOTAL ASSESSMENTS", total_scans, help="Number of saved scans in the local database")
+    m1.metric("TOTAL ASSESSMENTS", total_scans, help="Number of saved demo scans in this session")
     m2.metric("HIGH-RISK RESULTS", high_scans)
     m3.metric("MEDIUM-RISK RESULTS", medium_scans)
     m4.metric("AVERAGE RISK SCORE", f"{average_score}/100")
@@ -351,15 +387,15 @@ if page == "Overview":
 elif page == "New Assessment":
     page_header(
         "EMAIL BREACH INTELLIGENCE",
-        "Check an email for known data breaches",
-        "Check whether the email appears in a breach dataset, then optionally assess other public exposure indicators.",
+        "Simulate an email breach assessment",
+        "Explore sample breach results and optional fictional exposure indicators.",
     )
 
     st.markdown(
         '<div class="panel" style="margin-bottom:18px;">'
-        '<div class="pill pill-teal">CONSENT-BASED EXTERNAL LOOKUP</div>'
+        '<div class="pill pill-teal">SIMULATED BREACH LOOKUP</div>'
         '<div class="panel-title" style="margin-top:10px;">How the email check works</div>'
-        '<div class="panel-copy">When you submit with consent, Privacy Guard sends the email address to the XposedOrNot public breach-check API over HTTPS. The provider checks its indexed breach records and returns matching breach names. Privacy Guard saves only a masked identifier and the result summary in your local SQLite database. Never enter passwords.</div>'
+        '<div class="panel-copy">This public demo uses two fictional breach records for every sample email. No email is sent to an external service. Assessment summaries are temporary and stored only in your current browser session. Do not enter real personal information.</div>'
         '</div>',
         unsafe_allow_html=True,
     )
@@ -368,22 +404,22 @@ elif page == "New Assessment":
         st.markdown("#### 01 / Email to check")
         col_a, col_b = st.columns(2)
         with col_a:
-            email = st.text_input("Email address (required for breach lookup)", placeholder="name@example.com")
+            email = st.selectbox("Select a demo email address", ["demo@example.com", "student@example.com", "test@example.com"])
         with col_b:
-            username = st.text_input("Social media username (optional)", placeholder="your_username")
+            username = st.selectbox("Select a demo username", ["demo_user", "student_user", "test_user"])
 
-        st.markdown("#### 02 / Permission and external lookup consent")
+        st.markdown("#### 02 / Demo acknowledgment")
         authorised = st.checkbox(
-            "I am checking my own email address or have permission to check it.",
+            "I understand that the selected email is fictional.",
             key="pg_authorised_email_lookup_v3",
         )
         breach_consent = st.checkbox(
-            "I understand that the full email address will be sent to XposedOrNot for a breach-database lookup.",
+            "I understand that the breach results are simulated, not real.",
             key="pg_breach_consent_v3",
         )
 
         st.markdown("#### 03 / Optional public exposure self-assessment")
-        st.caption("Tick an item only if it is genuinely visible to people who are not authorised to see it. These answers are separate from the email breach lookup.")
+        st.caption("Choose fictional exposure indicators to explore the risk scoring. Do not use real personal information.")
         col_1, col_2 = st.columns(2)
         with col_1:
             email_public = st.checkbox("Email address is publicly visible", value=False, key="pg_email_public_v3")
@@ -395,7 +431,7 @@ elif page == "New Assessment":
             username_reused = st.checkbox("Same username is reused on multiple platforms", value=False, key="pg_username_reused_v3")
             birthdate_public = st.checkbox("Date of birth is publicly visible", value=False, key="pg_birthdate_public_v3")
 
-        submitted = st.form_submit_button("Check email and assess privacy  →", use_container_width=True)
+        submitted = st.form_submit_button("Run demo assessment  →", use_container_width=True)
 
     if submitted:
         clean_email = email.strip().lower()
@@ -406,9 +442,9 @@ elif page == "New Assessment":
         elif clean_email.count("@") != 1 or any(ch.isspace() for ch in clean_email) or "." not in clean_email.split("@", 1)[1]:
             st.error("Enter an email address in a valid format, such as name@example.com.")
         elif not authorised:
-            st.error("Please confirm that this is your email address or that you have permission to check it.")
+            st.error("Please acknowledge that the email is fictional.")
         elif not breach_consent:
-            st.error("Please provide consent before sending the email address to the external breach-check provider.")
+            st.error("Please acknowledge that the breach results are simulated.")
         else:
             answers = {
                 "email_public": email_public,
@@ -420,7 +456,7 @@ elif page == "New Assessment":
                 "birthdate_public": birthdate_public,
             }
 
-            with st.spinner("Checking the email against known breach records..."):
+            with st.spinner("Generating fictional breach results..."):
                 breach_check = check_email_breaches(clean_email)
 
             result = assess_risk(answers, breach_count=len(breach_check.get("breaches", [])))
@@ -429,7 +465,7 @@ elif page == "New Assessment":
             if breach_check.get("status") == "found":
                 names = breach_check.get("breaches", [])
                 result["findings"].append(
-                    "Email matched known breach record(s): " + ", ".join(names)
+                    "Simulated breach matches: " + ", ".join(names)
                 )
                 result["recommendations"].append(
                     "Change the password on each affected service and anywhere the same password was reused; enable multi-factor authentication."
@@ -440,7 +476,7 @@ elif page == "New Assessment":
             st.session_state["last_result"] = result
             st.session_state["last_scan_id"] = scan_id
             st.session_state["last_identifier"] = masked_id
-            st.success("Email lookup completed and the masked assessment summary was saved to your local scan history.")
+            st.success("Demo assessment completed and saved to this session.")
 
     if "last_result" in st.session_state:
         result = st.session_state["last_result"]
@@ -449,25 +485,16 @@ elif page == "New Assessment":
         breach_check = result.get("breach_check", {"status": "not_checked", "breaches": []})
 
         st.markdown("---")
-        section_label("EMAIL BREACH LOOKUP RESULT")
+        section_label("SIMULATED BREACH LOOKUP RESULT")
         if breach_check.get("status") == "found":
             breach_names = breach_check.get("breaches", [])
-            st.error("KNOWN BREACH MATCH FOUND — this email appears in the provider's indexed breach records.")
+            st.error("SIMULATED MATCH — these fictional results do not indicate any actual breach.")
             st.markdown('<div class="panel-title">Matching breach records</div>', unsafe_allow_html=True)
             for name in breach_names:
                 st.markdown(f'<div class="finding">⚠ &nbsp;{name}</div>', unsafe_allow_html=True)
-            st.caption("A match means the provider has a record associating this email with the listed breach dataset(s). It does not tell you whether the account is currently accessible or whether a password still works.")
-        elif breach_check.get("status") == "not_found":
-            st.success("NO MATCHING RECORD FOUND in the XposedOrNot dataset checked.")
-            st.caption("This does not prove that the mailbox is fake, unused, or has never been breached. It only means this provider returned no matching record at the time of the check.")
-        elif breach_check.get("status") == "rate_limited":
-            st.warning("The breach provider rate limit was reached. Please wait before trying again.")
-            st.caption(breach_check.get("message", "The provider limited this request."))
-        elif breach_check.get("status") == "error":
-            st.warning("The external breach lookup could not be completed. Your self-assessment result is shown separately.")
-            st.caption(breach_check.get("message", "Please check your internet connection and try again later."))
+            st.caption("These sample records illustrate what a breach result might look like. They are not evidence about any real email address.")
         else:
-            st.info("No external breach lookup result is available for this assessment.")
+            st.info("No simulated result is available.")
 
         st.markdown("---")
         section_label("COMBINED PRIVACY RISK ASSESSMENT")
@@ -495,7 +522,7 @@ elif page == "New Assessment":
         m_self.metric("Self-assessment component", str(result.get("self_assessment_score", 0)) + "/100")
         m_breach.metric("Breach component", str(result.get("breach_score", 0)) + "/100")
         m_count.metric("Matching breach records", len(breach_check.get("breaches", [])))
-        st.caption("Prototype scoring rule: one matching breach = 35 points; two or three = 55; four or more = 75. The final score is the higher of the breach component and the checkbox self-assessment component. This is an illustrative project heuristic, not an industry-standard risk score. If the external lookup fails, the breach component is zero and the result is incomplete.")
+        st.caption("Prototype scoring rule: one matching breach = 35 points; two or three = 55; four or more = 75. The final score is the higher of the breach component and the checkbox self-assessment component. This is an illustrative project heuristic, not an industry-standard risk score. This demo uses two fictional matches (55 points).")
 
         findings_col, rec_col = st.columns(2)
         with findings_col:
@@ -510,7 +537,7 @@ elif page == "New Assessment":
             for recommendation in result["recommendations"]:
                 st.markdown(f'<div class="recommendation">↗ &nbsp;{recommendation}</div>', unsafe_allow_html=True)
 
-        st.caption("Data source: XposedOrNot public email breach-check API. Results depend on the provider's indexed records and availability.")
+        st.caption("Data source: fictional demonstration records. The original project on the main branch integrates XposedOrNot.")
 
 
 # ------------------------------------------------------------
@@ -518,9 +545,9 @@ elif page == "New Assessment":
 # ------------------------------------------------------------
 elif page == "Scan History":
     page_header(
-        "LOCAL RECORDS",
+        "SESSION RECORDS",
         "Assessment history",
-        "Review the most recent privacy assessments saved in your local SQLite database.",
+        "Review up to 20 fictional assessments saved temporarily in this session.",
     )
 
     if scans:
@@ -590,7 +617,7 @@ elif page == "Project Details":
     st.markdown(
         '<div class="panel"><div class="pill pill-teal">CURRENT PROTOTYPE</div>'
         '<div class="panel-title" style="margin-top:10px;">Digital Footprint and Privacy Risk Assessment System</div>'
-        '<div class="panel-copy">Privacy Guard helps users review public exposure indicators and, with explicit consent, check an email against the XposedOrNot indexed breach dataset. It also provides a separate rule-based self-assessment.</div></div>',
+        '<div class="panel-copy">This public demo illustrates the original project using fictional breach records and rule-based self-assessment. The main branch contains the consent-based XposedOrNot integration.</div></div>',
         unsafe_allow_html=True,
     )
 
@@ -599,9 +626,9 @@ elif page == "Project Details":
     with a:
         st.markdown('<div class="panel"><div class="pill pill-blue">FRONTEND</div><div class="panel-title" style="margin-top:12px;">Streamlit · app.py</div><div class="panel-copy">Displays navigation, input forms, dashboard charts, results and history.</div></div>', unsafe_allow_html=True)
     with b:
-        st.markdown('<div class="panel"><div class="pill pill-teal">BACKEND</div><div class="panel-title" style="margin-top:12px;">Python · risk_engine.py</div><div class="panel-copy">Calls the breach-check provider, applies self-assessment rules and creates recommendations.</div></div>', unsafe_allow_html=True)
+        st.markdown('<div class="panel"><div class="pill pill-teal">BACKEND</div><div class="panel-title" style="margin-top:12px;">Python · risk_engine.py</div><div class="panel-copy">Uses fictional breach results, applies self-assessment rules and creates recommendations.</div></div>', unsafe_allow_html=True)
     with c:
-        st.markdown('<div class="panel"><div class="pill pill-orange">DATABASE</div><div class="panel-title" style="margin-top:12px;">SQLite · database.py</div><div class="panel-copy">Stores masked identifiers, assessment results, findings and timestamps.</div></div>', unsafe_allow_html=True)
+        st.markdown('<div class="panel"><div class="pill pill-orange">DATABASE</div><div class="panel-title" style="margin-top:12px;">Streamlit · Session State</div><div class="panel-copy">Stores temporary fictional assessment results for the current session only.</div></div>', unsafe_allow_html=True)
 
     section_label("RISK CLASSIFICATION")
     risk_a, risk_b, risk_c = st.columns(3)
@@ -613,10 +640,10 @@ elif page == "Project Details":
         st.markdown('<div class="panel"><div class="pill pill-orange">60–100</div><div class="panel-title" style="margin-top:12px;">HIGH</div><div class="panel-copy">Multiple or higher-weight indicators selected.</div></div>', unsafe_allow_html=True)
 
     st.markdown("#### Current scope and next development steps")
-    st.write("**Implemented:** Streamlit interface, rule-based scoring, recommendations, masked scan identifiers and SQLite scan history.")
-    st.write("**Implemented:** consent-based email breach lookup through XposedOrNot, rule-based exposure assessment, combined prototype scoring, masked identifiers and local SQLite history.")
+    st.write("**Demo:** Streamlit interface, rule-based scoring, recommendations and temporary session history.")
+    st.write("**Original main branch:** consent-based XposedOrNot integration and local SQLite history. These are disabled in this demo.")
     st.write("**Next development:** authentication, additional permitted public sources, evidence confidence, downloadable reports and expanded testing.")
-    st.info("The system checks only the provider’s indexed breach records. It does not verify that a mailbox exists, search every breach ever reported, retrieve passwords, crawl private accounts or prove that an account is currently compromised. The risk weights are project heuristics and require validation before real-world use.")
+    st.info("This demo performs no real breach lookup and cannot determine whether any account is compromised. Risk weights are project heuristics and require validation before real-world use.")
 
 
 footer()
